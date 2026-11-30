@@ -43,6 +43,8 @@ The pause covers both printing paths: Litematica's **Easy Place** and the **lite
 - **Paused rather than printing wrongly**: whenever the active screen handler is not the player inventory or an item sits on the cursor, Easy Place, the printer and this mod's own place/attack do nothing.
 - **No repeated checks of the same container**: one record per continuous encounter, rearmed only after leaving its interaction range (1-block hysteresis), plus a capacity-based retry.
 - **Container highlighting as a world box**: registered containers nearby get a 3D outline — **green** when the cache says they still hold part of the current deficit, **yellow** when they were never surveyed, **grey** when they are known to hold nothing needed; a double chest is drawn as one box. Only registered chests within `highlightRange` are marked, and **no text is drawn**. The box is drawn last without depth testing, so it is visible through blocks.
+  - **Registered means visible**: pressing F8 first is no longer required. Without a deficit to compare against (F8 off, no placement selected, material list unreadable) the box is drawn **yellow/neutral**, so a freshly registered chest never silently disappears.
+  - With F8 on and a placement selected, containers get their green/grey deficit colours back.
 - **Container contents are recorded only after a real open with a full server snapshot**; entries expire (about 5 minutes).
 - Material-list semantics follow upstream: multiplier 1 uses `missing`, above 1 uses `total × multiplier`, minus one `available`; user-ignored entries are kept.
 - Containers out of stock or unopenable go on cooldown instead of being opened and closed repeatedly.

@@ -29,6 +29,8 @@ public final class ContainerHighlightRenderer implements IRenderer {
     private static final float LINE_WIDTH = 2.0f;
 
     private static final ContainerHighlightRenderer INSTANCE = new ContainerHighlightRenderer();
+    /** Logged once per game session, to tell "nothing to draw" apart from "not drawn". */
+    private static boolean loggedDraw;
 
     private ContainerHighlightRenderer() { }
 
@@ -46,6 +48,11 @@ public final class ContainerHighlightRenderer implements IRenderer {
         if (controller == null) return;
         List<HighlightTarget> targets = controller.highlights();
         if (targets.isEmpty()) return;
+        if (!loggedDraw) {
+            loggedDraw = true;
+            FeederRestockClient.LOGGER.info("Container highlights: drawing {} box(es) on MaLiLib's world-last pass",
+                    targets.size());
+        }
         for (HighlightTarget target : targets) {
             HighlightKind kind = target.kind();
             Color4f color = new Color4f(kind.red(), kind.green(), kind.blue(), 1.0f);

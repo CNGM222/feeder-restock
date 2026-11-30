@@ -39,4 +39,14 @@ public enum HighlightKind {
         if (!known) return UNKNOWN;
         return useful ? USEFUL : EMPTY;
     }
+
+    /**
+     * Colour for a registered container. Highlighting must keep working without a
+     * deficit to compare against — restock off, no placement selected, or the
+     * material list unreadable — so the box stays visible but neutral: with no
+     * deficit there is no honest way to call a container useful or useless.
+     */
+    public static HighlightKind of(boolean hasDeficit, boolean known, boolean useful) {
+        return hasDeficit ? of(known, useful) : UNKNOWN;
+    }
 }

@@ -125,6 +125,10 @@ public final class RestockController {
     private long verificationBaseline;
     private long verificationSawAt = -1;
     private long nextHighlightRefresh;
+    /** Logged once per session, so "no boxes" reports can be told apart from "not drawn". */
+    private boolean highlightLogged;
+    /** Logged once per session when the deficit cannot be read and colours go neutral. */
+    private boolean highlightContextWarned;
     /** Registered containers to draw this frame; client thread only, never null. */
     private final List<HighlightTarget> highlights = new ArrayList<>();
     private String hudSummary = "";
@@ -431,6 +435,8 @@ public final class RestockController {
         marks.clear();
         highlights.clear();
         nextHighlightRefresh = 0;
+        highlightLogged = false;
+        highlightContextWarned = false;
         hudSummary = "";
         hudSummaryUntil = 0;
         visitPauseUntil = 0;
@@ -652,17 +658,22 @@ public final class RestockController {
      * they were never opened (or their cache expired), grey when they are known to
      * hold nothing useful. Refreshed a few times per second; it is only a visual and
      * the renderer draws the boxes itself.
+     *
+     * <p>Registration is visible whether or not restock is enabled: with no deficit
+     * to compare against (F8 off, no placement selected, unreadable material list)
+     * every mark is drawn neutral instead of being hidden, because the common case is
+     * "I just registered this chest, where did it go?". Reading the deficit is
+     * optional and can never stop restocking.</p>
      */
     private void refreshHighlights() {
-        if (!config.highlightContainers || !enabled || context == null
-                || client.player == null || client.world == null) {
+        if (!config.highlightContainers || client.player == null || client.world == null) {
             highlights.clear();
             return;
         }
         if (tick < nextHighlightRefresh) return;
         nextHighlightRefresh = tick + HIGHLIGHT_REFRESH_TICKS;
-        List<LitematicaBridge.Need> needs = bridge.needs(context, client.player);
         marks.refresh(tick);
+        List<LitematicaBridge.Need> needs = highlightNeeds();
         String dimension = client.world.getRegistryKey().getValue().toString();
         Vec3d eye = client.player.getEyePos();
         double rangeSq = (double) config.highlightRange * config.highlightRange;
@@ -677,14 +688,42 @@ public final class RestockController {
             long key = scanner.keyOf(client, marked);
             if (!seen.add(key)) continue;
             boolean known = knowledge.knows(key);
-            long useful = known ? usefulFor(key, needs) : 0L;
-            HighlightKind kind = HighlightKind.of(known, useful > 0);
+            long useful = needs != null && known ? usefulFor(key, needs) : 0L;
+            HighlightKind kind = HighlightKind.of(needs != null, known, useful > 0);
             fresh.add(new HighlightTarget(bounds.min(), bounds.max(), kind,
                     (int) Math.round(Math.sqrt(distanceSq))));
         }
         fresh.sort(Comparator.comparingInt(HighlightTarget::distance));
         highlights.clear();
         highlights.addAll(fresh.size() > MAX_HIGHLIGHTS ? fresh.subList(0, MAX_HIGHLIGHTS) : fresh);
+        if (!highlights.isEmpty() && !highlightLogged) {
+            highlightLogged = true;
+            FeederRestockClient.LOGGER.info("Container highlights: drawing {} registered container(s) ({})",
+                    highlights.size(), sharedMarks ? "mapart-feeder" : "local");
+        }
+    }
+
+    /**
+     * Deficit used for the colours, or {@code null} when it cannot be known for free:
+     * restock is off (reading the list may trigger Litematica's own count), no
+     * placement is selected, or the list cannot be read. A failure here only makes
+     * the boxes neutral, never disables restocking.
+     */
+    private List<LitematicaBridge.Need> highlightNeeds() {
+        if (!enabled) return null;
+        try {
+            LitematicaBridge.Context selected = context != null && bridge.isStillSelected(context)
+                    ? context : bridge.resolveContext();
+            if (selected == null) return null;
+            return bridge.needs(selected, client.player);
+        } catch (RuntimeException | LinkageError error) {
+            if (!highlightContextWarned) {
+                highlightContextWarned = true;
+                FeederRestockClient.LOGGER.warn("Container highlight colours fall back to neutral: {}",
+                        LitematicaBridge.describeFailure(error));
+            }
+            return null;
+        }
     }
 
     /** Inclusive block range covering the whole container, both halves of a double chest included. */

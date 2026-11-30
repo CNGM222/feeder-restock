@@ -26,6 +26,19 @@ class HighlightKindTest {
     }
 
     @Test
+    void withoutADeficitEveryMarkStaysNeutral() {
+        // Registration must be visible even when restock is off or no placement is
+        // selected; there is no honest "useful/empty" answer without a deficit.
+        assertEquals(HighlightKind.UNKNOWN, HighlightKind.of(false, false, false));
+        assertEquals(HighlightKind.UNKNOWN, HighlightKind.of(false, true, false));
+        assertEquals(HighlightKind.UNKNOWN, HighlightKind.of(false, true, true));
+        // With a deficit the original mapping still applies.
+        assertEquals(HighlightKind.USEFUL, HighlightKind.of(true, true, true));
+        assertEquals(HighlightKind.EMPTY, HighlightKind.of(true, true, false));
+        assertEquals(HighlightKind.UNKNOWN, HighlightKind.of(true, false, false));
+    }
+
+    @Test
     void eachStateHasADistinctOpaqueColour() {
         int useful = packed(HighlightKind.USEFUL);
         int unknown = packed(HighlightKind.UNKNOWN);

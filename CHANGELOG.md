@@ -1,5 +1,15 @@
 # 更新记录
 
+## 0.8.1
+
+- **修复登记后没有高亮框**：0.8.0 的高亮刷新把「按过 F8 且选中投影」当成了硬门槛（`enabled && context != null`），所以用本 Mod 的 **K** 刚登记的容器在没装 mapart-feeder 的客户端上看不到框——尤其是还没开始补料的场景。
+  - 现在**登记即显示**：只看 `highlightContainers` 设置、世界与玩家是否就绪，不再要求 F8 或投影。
+  - 没有可对比的缺口时（F8 关闭、没选投影、或 Litematica 材料清单读不到）统一画**黄色中性框**；按 F8 并选中投影后恢复绿/灰的有料/无料配色。新增 `HighlightKind.of(hasDeficit, known, useful)` 固化这个规则。
+  - 读取缺口改成可选步骤：失败只让颜色变中性，并最多警告一次，**不会**再走 `tick()` 的异常处理把整个补料停掉。
+  - 登记/取消登记后仍然立即刷新（`nextHighlightRefresh = 0`），不需要重新按键或切维度。
+- 新增诊断日志：首次画框时输出 `Container highlights: drawing N box(es) on MaLiLib's world-last pass`，首次取到目标时输出 `Container highlights: drawing N registered container(s) ...`；两者都没有时说明登记表为空或不在范围内，便于区分「没数据」与「没渲染」。
+- 新增测试：`HighlightKindTest` 覆盖无缺口时永远中性；`HighlightRendererGuardTest` 增加字节码守卫——`refreshHighlights` 不得读取 `enabled` 字段，且必须调用三参数中性配色。
+
 ## 0.8.0
 
 - **没有 mapart-feeder 时自己登记容器**：新增独立登记模式。

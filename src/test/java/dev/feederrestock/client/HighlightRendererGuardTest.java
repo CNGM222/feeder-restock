@@ -5,6 +5,7 @@ import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.FieldInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 
@@ -69,6 +70,34 @@ class HighlightRendererGuardTest {
                         "不要再自己拿原版渲染层拼线：" + call.owner + "." + call.name);
             }
         }
+    }
+
+    /**
+     * 0.8.0 only refreshed the target list while restock was enabled and a placement
+     * was selected, so a container registered with the standalone K key showed no box
+     * until F8 was pressed. Registration must be visible on its own; without a deficit
+     * the boxes are neutral instead of hidden.
+     */
+    @Test
+    void registeredContainersAreDrawnWithoutAEnabledPlacement() throws IOException {
+        ClassNode controller = load("dev/feederrestock/runtime/RestockController.class");
+        MethodNode refresh = method(controller, "refreshHighlights", "()V");
+        assertNotNull(refresh);
+        for (int index = 0; index < refresh.instructions.size(); index++) {
+            if (refresh.instructions.get(index) instanceof FieldInsnNode field
+                    && field.owner.equals("dev/feederrestock/runtime/RestockController")
+                    && field.name.equals("enabled")) {
+                fail("高亮刷新不能以 F8 开关为门槛");
+            }
+        }
+        boolean neutralColour = false;
+        for (MethodInsnNode call : calls(refresh)) {
+            if (call.owner.equals("dev/feederrestock/logic/HighlightKind") && call.name.equals("of")
+                    && call.desc.equals("(ZZZ)Ldev/feederrestock/logic/HighlightKind;")) {
+                neutralColour = true;
+            }
+        }
+        assertTrue(neutralColour, "没有缺口上下文时也必须用中性颜色把已登记容器画出来");
     }
 
     private static ClassNode load(String resource) throws IOException {
